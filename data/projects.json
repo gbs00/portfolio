@@ -1,6 +1,6 @@
 [
   {
-    "id": "recvmwPyp2cCmP",
+    "id": "4424839b-00e7-81fb-981a-d863b1497406",
     "slug": "token-bi",
     "title": "Token BI",
     "visible": true,
@@ -87,7 +87,7 @@
     ]
   },
   {
-    "id": "recvvuvsL7AZM7",
+    "id": "4424839b-00e7-8197-9adb-c9220f04e768",
     "slug": "what-to-eat",
     "title": "吃点啥",
     "visible": true,
@@ -176,260 +176,11 @@
     ]
   },
   {
-    "id": "recvvM4XQfe4cm",
-    "slug": "skills-manager",
-    "title": "Skills Manager",
-    "visible": true,
-    "displayOrder": 30,
-    "summary": "轻松管理多台设备间的Skills，妈妈再也不用担心我的Skills找不到啦！",
-    "url": "https://github.com/gbs00/skills-manager",
-    "tags": [
-      "AI",
-      "工具"
-    ],
-    "image": "skills-manager.png",
-    "imageAlt": "Skills Manager预览",
-    "width": 1493,
-    "height": 1054,
-    "thumbnail": "skills-manager_preview.jpg",
-    "thumbnailWidth": 1280,
-    "thumbnailHeight": 904,
-    "format": "桌面工具",
-    "kicker": "A HOME FOR YOUR SKILLS",
-    "headline": "让多台设备上的 Skills，有处可寻。",
-    "destination": "GitHub",
-    "action": "查看项目仓库",
-    "body": [
-      {
-        "type": "heading_2",
-        "richText": [
-          {
-            "text": "关于这件作品"
-          }
-        ]
-      },
-      {
-        "type": "paragraph",
-        "richText": [
-          {
-            "text": "Skills Manager 聚焦多台设备之间的 Skills 管理。用一个集中的管理界面整理技能，让需要的 Skills 更容易找到。"
-          }
-        ]
-      },
-      {
-        "type": "heading_2",
-        "richText": [
-          {
-            "text": "体验要点"
-          }
-        ]
-      },
-      {
-        "type": "bulleted_list",
-        "items": [
-          {
-            "richText": [
-              {
-                "text": "集中管理技能",
-                "bold": true
-              },
-              {
-                "text": "：通过技能库浏览与整理 Skills，让分散的技能有清晰的位置。"
-              }
-            ]
-          },
-          {
-            "richText": [
-              {
-                "text": "查找与导入",
-                "bold": true
-              },
-              {
-                "text": "：从搜索和导入入口开始，定位已有技能或加入新技能。"
-              }
-            ]
-          },
-          {
-            "richText": [
-              {
-                "text": "多设备管理",
-                "bold": true
-              },
-              {
-                "text": "：围绕同步与备份组织 Skills，照顾多台设备之间的使用需求。"
-              }
-            ]
-          }
-        ]
-      }
-    ]
-  },
-  {
-    "id": "recv9oRAM7fQ7B",
-    "slug": "sidenote",
-    "title": "SideNote 边角记",
-    "visible": true,
-    "displayOrder": 40,
-    "summary": "轻量级网页笔记工具，侧边栏上的笔记伙伴，支持 Markdown 实时渲染，保存网页URL和标题。",
-    "url": "https://chromewebstore.google.com/detail/chilonpfaigbakofbbphjmaldgdiopgo?utm_source=item-share-cb",
-    "tags": [
-      "AI",
-      "工具"
-    ],
-    "image": "sidenote.png",
-    "imageAlt": "SideNote边角记预览",
-    "width": 1280,
-    "height": 800,
-    "format": "浏览器扩展",
-    "kicker": "BROWSER NOTES",
-    "headline": "阅读不停下，灵感随手记。",
-    "destination": "Chrome 应用商店",
-    "action": "查看浏览器扩展",
-    "body": [
-      {
-        "type": "heading_2",
-        "richText": [
-          {
-            "text": "关于这件作品"
-          }
-        ]
-      },
-      {
-        "type": "paragraph",
-        "richText": [
-          {
-            "text": "SideNote 边角记是一款轻量级网页笔记工具。把笔记放在浏览器侧边栏，让阅读、记录和回看发生在同一个地方。"
-          }
-        ]
-      },
-      {
-        "type": "heading_2",
-        "richText": [
-          {
-            "text": "体验要点"
-          }
-        ]
-      },
-      {
-        "type": "bulleted_list",
-        "items": [
-          {
-            "richText": [
-              {
-                "text": "侧边栏记录",
-                "bold": true
-              },
-              {
-                "text": "：在浏览网页的同时记下想法，让笔记留在阅读现场。"
-              }
-            ]
-          },
-          {
-            "richText": [
-              {
-                "text": "Markdown 实时渲染",
-                "bold": true
-              },
-              {
-                "text": "：用熟悉的 Markdown 语法组织内容，实时查看排版。"
-              }
-            ]
-          },
-          {
-            "richText": [
-              {
-                "text": "保留网页上下文",
-                "bold": true
-              },
-              {
-                "text": "：保存网页 URL 与标题，为笔记保留可以追溯的来源。"
-              }
-            ]
-          }
-        ]
-      }
-    ]
-  },
-  {
-    "id": "recvrdORhLEy35",
-    "slug": "blog",
-    "title": "个人博客",
-    "visible": true,
-    "displayOrder": 50,
-    "summary": "我与世界的交互艺术",
-    "url": "https://www.gbs00.cc/?theme=next",
-    "tags": [
-      "与世界交互艺术"
-    ],
-    "image": "blog.png",
-    "imageAlt": "个人博客gbs00.cc预览",
-    "width": 128,
-    "height": 128,
-    "format": "个人博客",
-    "kicker": "A PERSONAL CORNER OF THE INTERNET",
-    "headline": "我与世界的交互艺术。",
-    "destination": "gbs00.cc",
-    "action": "前往个人博客",
-    "body": [
-      {
-        "type": "heading_2",
-        "richText": [
-          {
-            "text": "关于这件作品"
-          }
-        ]
-      },
-      {
-        "type": "paragraph",
-        "richText": [
-          {
-            "text": "gbs00.cc 是我的个人博客，也是这份作品集之外，继续认识我的一个入口。以文字为媒介，记录我与世界之间的交互。"
-          }
-        ]
-      },
-      {
-        "type": "heading_2",
-        "richText": [
-          {
-            "text": "体验要点"
-          }
-        ]
-      },
-      {
-        "type": "bulleted_list",
-        "items": [
-          {
-            "richText": [
-              {
-                "text": "个人表达",
-                "bold": true
-              },
-              {
-                "text": "：在自己的空间里，保存想说的话与想留下的思考。"
-              }
-            ]
-          },
-          {
-            "richText": [
-              {
-                "text": "与世界交互",
-                "bold": true
-              },
-              {
-                "text": "：将日常的观察和思考，转化为可以分享的文字。"
-              }
-            ]
-          }
-        ]
-      }
-    ]
-  },
-  {
-    "id": "recvrdO0FG2CUa",
+    "id": "4424839b-00e7-81e2-a849-ce59593f7f64",
     "slug": "weekly",
     "title": "有限周刊",
     "visible": true,
-    "displayOrder": 60,
+    "displayOrder": 30,
     "summary": "以周记方式来咀嚼优质的内容，我们不能只任由信息流经而不留下痕迹。",
     "url": "https://mp.weixin.qq.com/s/M39R3HkZdXTxfTvfBepEGA",
     "tags": [
@@ -437,8 +188,8 @@
     ],
     "image": "weekly.jpg",
     "imageAlt": "有限周刊预览",
-    "width": 2560,
-    "height": 1440,
+    "width": 1600,
+    "height": 900,
     "thumbnail": "weekly_preview.jpg",
     "thumbnailWidth": 1280,
     "thumbnailHeight": 720,
