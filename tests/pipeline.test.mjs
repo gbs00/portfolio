@@ -70,7 +70,7 @@ function fixture(t, {withEditorial = false} = {}) {
       sample: {action: '旧版不应混入按钮', headline: '旧版不应混入副标题'},
     });
   }
-  writeJson(path.join(root, 'data/analytics.json'), {measurementId: 'G-TEST123', siteUrl: 'https://example.com/portfolio/'});
+  writeJson(path.join(root, 'data/analytics.json'), {measurementId: 'G-TEST123', siteUrl: 'https://example.com/'});
   return {root, project, dist: path.join(root, 'dist')};
 }
 

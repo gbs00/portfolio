@@ -4,7 +4,8 @@ import test from 'node:test';
 import vm from 'node:vm';
 
 const source = readFileSync(new URL('../src/analytics.js', import.meta.url), 'utf8');
-const siteUrl = 'https://gbs00.github.io/portfolio/';
+const analyticsConfig = JSON.parse(readFileSync(new URL('../data/analytics.json', import.meta.url), 'utf8'));
+const siteUrl = 'https://portfolio.gbs00.cc/';
 const measurementId = 'G-YRCZTGL1RM';
 
 function storage(initial = {}, unavailable = false) {
@@ -19,6 +20,7 @@ function storage(initial = {}, unavailable = false) {
 
 function load({
   href = siteUrl,
+  configuredSiteUrl = siteUrl,
   referrer = '',
   local = storage(),
   session = storage(),
@@ -44,7 +46,7 @@ function load({
     setTimeout(handler, delay) { timers.set(++timerId, { handler, delay }); return timerId; },
     clearTimeout(id) { timers.delete(id); },
     document: {
-      currentScript: { dataset: { measurementId, siteUrl } },
+      currentScript: { dataset: { measurementId, siteUrl: configuredSiteUrl } },
       body: { dataset: body },
       referrer,
       title: '作品集',
@@ -85,13 +87,35 @@ function load({
   };
 }
 
-test('only the published origin and portfolio path initialize analytics', () => {
-  for (const href of ['http://localhost:4173/', 'https://example.com/portfolio/', 'https://gbs00.github.io/portfolio-copy/']) {
+test('only the published origin and configured site path initialize analytics', () => {
+  assert.equal(analyticsConfig.siteUrl, siteUrl);
+  for (const href of [
+    'http://localhost:4173/',
+    'http://127.0.0.1:4173/',
+    'http://portfolio.gbs00.cc/',
+    'https://gbs00.github.io/portfolio/',
+    'https://www.gbs00.cc/',
+    'https://example.com/',
+    'https://portfolio.gbs00.cc.example.com/',
+  ]) {
     const app = load({ href });
-    assert.equal(app.tags.length, 0);
-    assert.equal(app.commands.length, 0);
+    assert.equal(app.tags.length, 0, href);
+    assert.equal(app.commands.length, 0, href);
   }
-  assert.equal(load().tags.length, 1);
+  for (const href of [
+    siteUrl,
+    siteUrl + 'index.html',
+    siteUrl + 'portfolio.html',
+    siteUrl + 'projects/token-bi/index.html',
+  ]) {
+    assert.equal(load({ href }).tags.length, 1, href);
+  }
+  // Subpath prefix matching still rejects sibling paths when siteUrl has a subpath.
+  for (const href of ['https://example.com/', 'https://example.com/portfolio-copy/']) {
+    const app = load({ href, configuredSiteUrl: 'https://example.com/portfolio/' });
+    assert.equal(app.tags.length, 0, href);
+    assert.equal(app.commands.length, 0, href);
+  }
 });
 
 test('opt-out and opt-in preferences work with persisted and unavailable storage', () => {
@@ -126,7 +150,7 @@ test('one config sends the page view with canonical URLs and only allowed campai
     assert.equal(app.config.page_referrer, 'https://example.com/article');
     assert.equal(app.config.allow_google_signals, false);
     assert.equal(app.config.allow_ad_personalization_signals, false);
-    assert.equal(app.config.cookie_path, '/portfolio/');
+    assert.equal(app.config.cookie_path, '/');
   }
   const detail = load({ href: siteUrl + 'projects/token-bi/index.html?ga_debug=1#main' });
   assert.equal(detail.config.page_location, siteUrl + 'projects/token-bi/');

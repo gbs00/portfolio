@@ -2,7 +2,7 @@
 
 个人作品集静态站，以 Notion Database（Gallery 视图）为唯一内容编辑端，通过 GitHub Actions 每周自动同步并发布到 GitHub Pages。
 
-- 网站：[gbs00.github.io/portfolio](https://gbs00.github.io/portfolio/)
+- 网站：[portfolio.gbs00.cc](https://portfolio.gbs00.cc/)
 - 仓库：[gbs00/portfolio](https://github.com/gbs00/portfolio)
 
 ## 本地预览与验证
@@ -103,7 +103,7 @@ npm run sync
 
 ## GA4 访问统计
 
-`data/analytics.json` 保存公开的 GA4 衡量 ID 和正式网站地址，也可以在构建时用 `GA4_MEASUREMENT_ID` 覆盖。`src/analytics.js` 仅在正式域名及 `/portfolio/` 路径下启用，本地预览自动静默。
+`data/analytics.json` 保存公开的 GA4 衡量 ID 和正式网站地址，也可以在构建时用 `GA4_MEASUREMENT_ID` 覆盖。`src/analytics.js` 仅在 `siteUrl` 对应的正式站点地址（当前为 `https://portfolio.gbs00.cc/`）下启用，本地预览自动静默。
 
 | 事件 | 触发时机 | 主要参数 |
 | --- | --- | --- |

@@ -83,7 +83,7 @@ function createWorkspace(t, records, {extraAssets = {}} = {}) {
   for (const name of ['styles.css', 'analytics.js']) {
     fs.copyFileSync(path.join(projectRoot, 'src', name), path.join(root, 'src', name));
   }
-  writeJson(path.join(root, 'data/analytics.json'), {measurementId: 'G-TEST123', siteUrl: 'https://example.com/portfolio/'});
+  writeJson(path.join(root, 'data/analytics.json'), {measurementId: 'G-TEST123', siteUrl: 'https://example.com/'});
   for (const record of records) {
     if (record.image) fs.writeFileSync(path.join(root, 'public/assets', record.image), SYNTH.small1);
   }
