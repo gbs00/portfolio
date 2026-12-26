@@ -1,4 +1,4 @@
-"""Validate generated pages against the published content snapshot."""
+"""Validate generated pages and public snapshots against safety and consistency rules."""
 
 import argparse
 import json
@@ -9,11 +9,29 @@ from urllib.parse import unquote, urlsplit
 
 ROOT = Path(__file__).resolve().parent.parent
 
+PRIVATE_MARKERS = (
+    'app_secret',
+    'access_token',
+    'refresh_token',
+    'file_token',
+    'ntn_',
+    'secret_',
+    'X-Amz-Signature',
+    'X-Amz-Credential',
+    'X-Amz-Security-Token',
+    'X-Amz-Algorithm',
+    'prod-files-secure.s3',
+    'secure.notion-static.com',
+    'Authorization: Bearer',
+)
+TEXT_EXTENSIONS = {'.html', '.css', '.js', '.mjs', '.json', '.md', '.txt'}
+VOID_TAGS = {'area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'param', 'source', 'track', 'wbr'}
+
 
 class Page(HTMLParser):
     def __init__(self):
         super().__init__()
-        self.links = []
+        self.links = []  # tuples of (tag, attr, value, attrs)
         self.ids = set()
         self.h1s = 0
         self.cards = []
@@ -23,16 +41,23 @@ class Page(HTMLParser):
         self.analytics = []
         self.events = []
         self.images = []
+        self.cover_images = []
+        self.body_images = []
         self.image_links = []
+        self.body_image_links = []
         self.videos = []
         self.sources = []
         self.title = ''
         self._in_title = False
         self._in_card_index = False
+        self._tag_stack = []
+
+    def _in_class(self, class_name):
+        return any(class_name in classes for _, classes in self._tag_stack)
 
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
-        classes = (attrs.get('class') or '').split()
+        classes = set((attrs.get('class') or '').split())
         if 'id' in attrs:
             self.ids.add(attrs['id'])
         if tag == 'html':
@@ -50,6 +75,10 @@ class Page(HTMLParser):
             self._in_title = True
         elif tag == 'img':
             self.images.append(attrs)
+            if self._in_class('detail-image-link'):
+                self.cover_images.append(attrs)
+            elif self._in_class('detail-body'):
+                self.body_images.append(attrs)
         elif tag == 'video':
             self.videos.append(attrs)
         elif tag == 'source':
@@ -60,18 +89,26 @@ class Page(HTMLParser):
             self.cards.append(attrs)
         if 'detail-image-link' in classes:
             self.image_links.append(attrs)
+        if 'body-image-link' in classes:
+            self.body_image_links.append(attrs)
         if 'card-index' in classes:
             self.card_indexes.append('')
             self._in_card_index = True
         for key in ('href', 'src', 'poster'):
             if key in attrs:
-                self.links.append(attrs[key])
+                self.links.append((tag, key, attrs[key], attrs))
+        if tag not in VOID_TAGS:
+            self._tag_stack.append((tag, classes))
 
     def handle_endtag(self, tag):
         if tag == 'title':
             self._in_title = False
         elif tag == 'span':
             self._in_card_index = False
+        for index in range(len(self._tag_stack) - 1, -1, -1):
+            if self._tag_stack[index][0] == tag:
+                del self._tag_stack[index:]
+                break
 
     def handle_data(self, data):
         if self._in_title:
@@ -80,12 +117,72 @@ class Page(HTMLParser):
             self.card_indexes[-1] += data
 
 
+def collect_body_images(blocks):
+    images = []
+    if not isinstance(blocks, list):
+        return images
+    for block in blocks:
+        if not isinstance(block, dict):
+            continue
+        if block.get('type') == 'image':
+            images.append(block)
+        children = block.get('children')
+        if isinstance(children, list):
+            images.extend(collect_body_images(children))
+        items = block.get('items')
+        if isinstance(items, list):
+            for item in items:
+                if isinstance(item, dict) and isinstance(item.get('children'), list):
+                    images.extend(collect_body_images(item['children']))
+    return images
+
+
+def scan_text_for_secrets(filename: Path, text: str, errors: list):
+    for marker in PRIVATE_MARKERS:
+        if marker in text:
+            errors.append(f'{filename}: unexpected private source data: {marker}')
+
+
+def scan_paths(paths, errors: list, cached_contents=None):
+    seen = set()
+    cached_contents = cached_contents or {}
+    for target in paths:
+        resolved = target.resolve()
+        files = [resolved] if resolved.is_file() else sorted(resolved.rglob('*')) if resolved.is_dir() else []
+        for filename in files:
+            if not filename.is_file() or filename in seen:
+                continue
+            if filename.suffix.lower() not in TEXT_EXTENSIONS:
+                continue
+            seen.add(filename)
+            try:
+                text = cached_contents.get(filename)
+                if text is None:
+                    text = filename.read_text(encoding='utf-8')
+            except (OSError, UnicodeError) as error:
+                errors.append(f'{filename}: cannot read text file: {error}')
+                continue
+            scan_text_for_secrets(filename, text, errors)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--site-dir', type=Path, default=ROOT / 'dist')
     parser.add_argument('--projects-file', type=Path, default=ROOT / 'data/projects.json')
     parser.add_argument('--analytics-file', type=Path, default=ROOT / 'data/analytics.json')
+    parser.add_argument('--scan-path', type=Path, action='append', default=[])
+    parser.add_argument('--scan-only', action='store_true')
     args = parser.parse_args()
+
+    errors = []
+    if args.scan_only:
+        targets = args.scan_path or [ROOT / 'data']
+        scan_paths(targets, errors)
+        if errors:
+            raise SystemExit('\n'.join(errors))
+        print(f'Scanned {len(targets)} path(s) for secrets and signed URLs.')
+        return
+
     dist = args.site_dir.resolve()
     try:
         records = json.loads(args.projects_file.read_text(encoding='utf-8'))
@@ -99,12 +196,12 @@ def main():
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
         raise SystemExit(f'Cannot read check inputs: {error}') from error
 
-    errors = []
-
     def require(condition, message):
         if not condition:
             errors.append(message)
         return condition
+
+    require(len(projects) > 0, 'Portfolio must contain at least one visible project.')
 
     pages = {}
     contents = {}
@@ -122,11 +219,12 @@ def main():
         contents[filename] = content
         require(page.h1s == 1, f'{filename}: expected one h1, found {page.h1s}')
         require(page.lang == 'zh-CN', f'{filename}: missing Chinese language')
+        require(len(page.videos) == 0 and len(page.sources) == 0, f'{filename}: unexpected video elements')
         for image in page.images:
             require(bool(image.get('alt')), f'{filename}: image without alt text: {image.get("src")}')
 
     for filename, page in pages.items():
-        for link in page.links:
+        for tag, attr, link, attrs in page.links:
             if not require(isinstance(link, str) and bool(link), f'{filename}: empty href, src or poster'):
                 continue
             try:
@@ -134,7 +232,15 @@ def main():
             except ValueError as error:
                 errors.append(f'{filename}: invalid URL {link!r}: {error}')
                 continue
-            if parsed.scheme or parsed.netloc:
+            if parsed.scheme:
+                scheme = parsed.scheme.lower()
+                if tag == 'link' and attr == 'href' and attrs.get('rel') == 'icon' and link.startswith('data:image/svg+xml,'):
+                    continue
+                allowed = {'http', 'https', 'mailto'} if tag == 'a' and attr == 'href' else {'http', 'https'}
+                require(scheme in allowed, f'{filename}: disallowed URL scheme {scheme!r} in <{tag} {attr}>: {link}')
+                continue
+            if parsed.netloc:
+                errors.append(f'{filename}: protocol-relative URL is not allowed: {link}')
                 continue
             require(not parsed.path.startswith('/'), f'{filename}: absolute path breaks repository hosting: {link}')
             target = (filename.parent / unquote(parsed.path)).resolve() if parsed.path else filename
@@ -169,7 +275,7 @@ def main():
         require(page.body.get('data-page-type') == 'portfolio', f'{filename}: wrong page type')
         require(len(page.cards) == len(projects), f'{filename}: card count does not match visible records')
         require([card.get('data-project-id') for card in page.cards] == expected_slugs,
-                f'{filename}: cards do not follow Feishu 显示排序')
+                f'{filename}: cards do not follow displayOrder')
         require([card.get('data-position') for card in page.cards] == expected_positions,
                 f'{filename}: card tracking positions do not match display order')
         require(page.card_indexes == [f'{index + 1:02d}' for index in range(len(projects))],
@@ -215,30 +321,28 @@ def main():
                     f'{filename}: outbound link does not match the project')
 
         preview = project.get('thumbnail') or project.get('image')
-        require([image.get('src') for image in page.images] == ([f'../../assets/{preview}'] if project.get('image') else []),
-                f'{filename}: wrong project preview')
-        require([link.get('href') for link in page.image_links] == ([f'../../assets/{project["image"]}'] if project.get('image') else []),
-                f'{filename}: original image link does not match the project')
-        expected_video = project.get('video')
-        require(len(page.videos) == (1 if expected_video else 0), f'{filename}: video count does not match the project')
-        require([source.get('src') for source in page.sources] == ([f'../../assets/{expected_video}'] if expected_video else []),
-                f'{filename}: wrong project video')
-        for video in page.videos:
-            require('data-analytics-video' in video, f'{filename}: missing video tracking')
-            if project.get('image'):
-                require(video.get('poster') == f'../../assets/{preview}', f'{filename}: wrong video poster')
+        expected_cover = [f'../../assets/{preview}'] if project.get('image') else []
+        expected_cover_links = [f'../../assets/{project["image"]}'] if project.get('image') else []
+        body_images = collect_body_images(project.get('body'))
+        expected_body_imgs = [f'../../assets/{b.get("thumbnail") or b["file"]}' for b in body_images]
+        expected_body_links = [f'../../assets/{b["file"]}' for b in body_images]
 
-    for filename in dist.rglob('*'):
-        if filename.is_file() and filename.suffix in ('.html', '.css', '.js', '.json'):
-            try:
-                text = contents.get(filename)
-                if text is None:
-                    text = filename.read_text(encoding='utf-8')
-            except (OSError, UnicodeError) as error:
-                errors.append(f'{filename}: cannot read public file: {error}')
-                continue
-            for private in ('app_secret', 'access_token', 'refresh_token', 'file_token'):
-                require(private not in text, f'{filename}: unexpected private source data: {private}')
+        require([img.get('src') for img in page.cover_images] == expected_cover,
+                f'{filename}: wrong project cover preview')
+        require([link.get('href') for link in page.image_links] == expected_cover_links,
+                f'{filename}: original cover link does not match the project')
+        require([img.get('src') for img in page.body_images] == expected_body_imgs,
+                f'{filename}: body images do not match project body')
+        require([link.get('href') for link in page.body_image_links] == expected_body_links,
+                f'{filename}: body original image links do not match project body')
+        require(len(page.images) == len(page.cover_images) + len(page.body_images),
+                f'{filename}: unexpected image outside cover or body')
+        require(len(page.videos) == 0 and len(page.sources) == 0,
+                f'{filename}: unexpected video elements on detail page')
+
+    scan_targets = [dist, args.projects_file, args.analytics_file, *args.scan_path]
+    scan_paths(scan_targets, errors, cached_contents=contents)
+
     if errors:
         raise SystemExit('\n'.join(errors))
     print(f'Checked {len(pages)} pages, {len(projects)} visible records, links, assets, ordering and GA4 configuration.')

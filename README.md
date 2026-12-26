@@ -1,80 +1,109 @@
 # Tim · 作品集
 
-个人作品集，以飞书中“显示＝是”的记录为内容来源。
+个人作品集静态站，以 Notion Database（Gallery 视图）为唯一内容编辑端，通过 GitHub Actions 每周自动同步并发布到 GitHub Pages。
 
 - 网站：[gbs00.github.io/portfolio](https://gbs00.github.io/portfolio/)
 - 仓库：[gbs00/portfolio](https://github.com/gbs00/portfolio)
 
-## 本地预览
+## 本地预览与验证
 
 ```sh
 npm run build
 npm test
+npm run check
+npm run scan
 npm run dev
 ```
 
-打开 http://127.0.0.1:4173/ 。无需安装 npm 依赖；生成器和回归测试使用 Node.js 22+ 内置模块，检查和预览使用 Python 3.10+。发布工作流使用 Node.js 24 / Ubuntu 24.04。
+打开 http://127.0.0.1:4173/ 。无需安装 npm 依赖；构建、同步与回归测试使用 Node.js 22+ 内置模块，页面检查使用 Python 3.10+，`npm run sync` 与 `npm test` 需本机安装 Python `Pillow`。GitHub Actions 运行环境为 Ubuntu 24.04 + Node.js 24 + `python3-pil`。
 
-- `dist/index.html`：作品汇总主页，按飞书“显示排序”数值升序展示全部可见作品。
+- `dist/index.html`：作品汇总主页，按 `displayOrder` 数值升序展示全部已发布作品。
 - `dist/portfolio.html`：同一作品汇总主页的兼容入口。
-- `dist/projects/<slug>/index.html`：每件作品的介绍子页面。
-- `data/projects.json`：只包含飞书中“显示＝是”的记录快照。
-- `data/editorial.json`：根据原始简介与提供的截图整理的介绍文案，无虚构的履历或业绩数据。
-- `public/assets/`：飞书提供的原始封面、演示视频及派生预览图，是素材的唯一来源。
-- `src/`：样式与浏览器埋点源码。
-- `scripts/lib/projects.mjs`：构建和同步共用的数据校验与排序。
-- `scripts/lib/render.mjs`：公共布局、卡片和详情页模板。
-- `dist/`：完整构建产物，不提交 Git；清空后可由 `npm run build` 恢复。
+- `dist/projects/<slug>/index.html`：每件作品的独立图文详情页（固定头部框架 + Notion 自由正文）。
+- `data/projects.json`：线上作品快照（唯一构建输入，含元数据与结构化正文 AST）。
+- `data/media-manifest.json`：已公开图片的内容 SHA-256 与尺寸清单（仅存公开文件哈希，不含任何私有凭据或签名链接）。
+- `data/analytics.json`：公开 GA4 衡量 ID 与正式站点地址。
+- `public/assets/`：已本地化的封面、正文插图及派生预览图。
+- `src/`：样式表与 GA4 浏览器埋点源码。
+- `scripts/`：Notion 同步、Pillow 图片处理、静态渲染、构建与安全校验脚本。
+- `dist/`：构建产物，不提交 Git；清空后可由 `npm run build` 恢复。
 
-构建先渲染到临时目录，检查页面、链接、资源、排序及 GA4 配置，通过后再替换 `dist`。输入或素材错误不会破坏上一份成功输出。`npm run check` 可单独检查现有产物；`SOURCE_DATE_EPOCH` 可固定版权年份，便于跨时间复现。
+构建采用「暂存校验 + 失败回滚」：先渲染到临时目录，运行 `scripts/check.py` 校验页面结构、外链协议白名单、素材一致性、顺序、GA4 配置与敏感信息扫描，全部通过后再替换 `dist`。
 
-大封面在卡片和详情中使用最长边 1280 像素的 JPEG 预览，原图仍可点击查看。当前六张封面的展示文件合计从约 10.6 MB 降至 1.05 MB；这是文件体积对比，不是网络速度实测。第一张作品封面优先加载，其余卡片延迟加载；视频点击播放时再读取媒体。字体在 HTML 中直接声明，避免 CSS `@import` 串行加载。
+大尺寸静态图片（>150 KB 且非动画）自动由 Pillow 生成最长边 1280 px 的 JPEG 预览图（仅在体积小于原图时启用），点击仍可查看原图；所有支持的图片格式（含静态与动画 GIF/WebP/APNG）均自动剥离 EXIF/XMP/文本注释元数据、纠正方向并限制单文件 ≤ 5 MB 与像素上限，仅接受 Notion 托管文件，SVG 默认拒绝。
 
-按用户要求不展示简历、自我介绍、个人名片或精选作品区。个人入口仅保留个人博客与 GitHub 仓库链接。
+## Notion 内容配置与同步
 
-## 更新飞书内容
+### Database 属性设计
 
-需要本机已安装并完成用户授权的 `lark-cli`。本任务的来源配置保存在被忽略的 `.local/source.json` 中。新环境可设置 `FEISHU_BASE_TOKEN`、`FEISHU_TABLE_ID`、`FEISHU_VIEW_ID`，或在本地创建以下配置：
+在 Notion 中创建一个 Database，推荐建立两个视图：
+1. **Gallery（画廊视图）**：卡片预览绑定 **`Cover` 属性**，日常点击卡片直接进入 Page 编辑详情图文。
+2. **待发布作品（Gallery 视图）**：筛选 `Status = Published`，按 `Order` 升序排列，用于快速查看下次定时发布的内容。
+
+| 属性名 | Notion 类型 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| `Name` | Title | 是 | 作品名称 |
+| `Status` | Select | 是 | 仅允许 `Draft` / `Published` / `Archived` |
+| `Order` | Number | 是 | 展示顺序，建议用 `10, 20, 30...` 便于中间插入 |
+| `Slug` | Text | 是 | URL 路径标识（小写字母/数字/短横线，已发布作品默认不可修改） |
+| `URL` | URL | 是 | 作品外部访问链接（仅 `http://` / `https://`） |
+| `Summary` | Text | 否 | 卡片简介（正文为空时亦作详情回退） |
+| `Tags` | Multi-select | 否 | 作品标签 |
+| `Cover` | Files & media | 否 | 封面图片（免费版单文件 ≤ 5 MB） |
+| `Format` | Select | 否 | 作品形式（如 网页应用 / 桌面工具 / 浏览器扩展） |
+| `Headline` | Text | 否 | 详情页副标题 |
+| `Kicker` | Text | 否 | 详情页眉标（大写英文短语） |
+| `Action` | Text | 否 | 访问按钮文案（如 体验吃点啥 / 查看项目仓库） |
+| `Destination` | Text | 否 | 元数据栏“访问入口”显示名，留空自动取 URL 域名 |
+
+### 详情页正文支持的 Notion 块
+
+- 标题（`Heading 1` 自动降级为 `h2` 保证单 `h1`，支持 `Heading 2`、`Heading 3`）
+- 段落、粗体、斜体、删除线、行内代码、链接（仅 `http:` / `https:` / `mailto:`）
+- 无序列表、有序列表（最多 2 层嵌套）
+- 引用（Quote）、高亮块（Callout，含 Emoji 图标）、代码块（Code）、表格（Table）、分割线（Divider）
+- 图片（Image，自动本地化并生成预览图，正文支持多图）
+- 书签（Bookmark 自动降级为链接段落）；其他未支持块将记录告警并安全跳过
+
+### 同步状态机与安全保护
+
+- `Published`：校验完整字段与正文并更新线上快照；已发布作品修改 `Slug` 默认中止（需显式设置 `ALLOW_SLUG_CHANGE=1`）。
+- `Draft`（已有历史版本）：**完整冻结线上旧版**（保留旧顺序、旧正文与旧素材，不混入任何草稿改动），避免编辑到一半碰上定时发布。
+- `Draft`（全新未发布）：跳过，允许字段尚未填完。
+- `Archived`：明确下架并清理不再被引用的页面和素材。
+- **防误删与并发保护**：固定使用 `Notion-Version: 2026-12-01` 并显式请求 `filter_properties`；若历史 UUID 无故从查询消失（误删/进回收站/权限丢失）、分页返回 `incomplete`、同步过程中 `last_edited_time` 发生变化，或最终可见作品为 0，均直接中止同步并保留线上旧版。
+
+### 本地手动同步
+
+在环境变量或被 `.gitignore` 忽略的 `.local/notion.json` 中配置只读 Integration 凭据：
 
 ```json
-{"baseToken":"你的 Base token","tableId":"你的 table ID","viewId":"作品集视图 ID"}
+{"token":"ntn_你的只读IntegrationToken","dataSourceId":"你的DataSourceUUID"}
 ```
 
 ```sh
 npm run sync
 ```
 
-同步命令分页读取记录，仅保留单选值“是”；“否”和空白全部排除。所有页的数据版本一致且记录校验通过后才处理附件。按 record ID 保持现有页面路径，新增记录生成独立页面；成功同步会移除不再使用的详情页和素材。原始来源、认证配置和完整记录不进入站点。
+## 自动同步与发布（GitHub Actions）
 
-附件缓存位于忽略的 `.local/media-cache.json`。首次同步下载附件并建立缓存；以后只有附件标识变化、本地缺失或内容哈希不匹配时才重新下载。图片预览也会复用。缓存包含私有来源标识，不上传仓库。同步先在临时目录完成素材准备、构建和页面检查，再一起替换快照、素材、产物与缓存；失败保留上一份成功结果。
+统一工作流位于 [portfolio.yml](.github/workflows/portfolio.yml)，在仓库 Secrets 中配置：
+- `NOTION_TOKEN`（Internal Integration 只读 Token）
+- `NOTION_DATA_SOURCE_ID`（Notion Data Source UUID）
 
-图片尺寸从真实文件读取。macOS 使用内置 `sips` 为较大的封面生成更小的预览；PNG/GIF 在其他平台可直接读取尺寸并使用原图，其他格式的本地同步需要 `sips`。CI 只复制已准备的素材，不依赖图片处理工具。已有原图可运行 `npm run optimize-images` 更新预览，再执行 `npm run build`。
+触发方式：
+- **每周定时发布**：每周一北京时间 **07:25**（UTC 周日 `23:25`，cron `25 23 * * 0`）自动执行 `sync -> test -> scan -> commit & push -> build -> deploy`。若内容无变化则跳过提交与部署。
+- **手动触发（`workflow_dispatch`，仅限 `main`）**：
+  - `sync`：从 Notion 同步，有变更时提交并发布；
+  - `sync-force-deploy`：同步后强制重建并发布；
+  - `deploy-only`：跳过 Notion 同步，仅重建并发布当前 `main`（用于上次提交成功但部署失败后的快速恢复）。
+- **代码推送（`push main`）**：跳过 Notion 同步，直接运行 `build + deploy`。
 
-同步读取飞书的“显示排序”字段，按数值从小到大排列，支持数字字段或以数字命名的单选选项。每条可见记录必须有有效且不重复的排序值；缺失、无效或重复时停止同步，保留原有快照。排序值保存为 `data/projects.json` 中的 `displayOrder`，构建时也会按此字段排序。卡片、编号、元数据、“下一个作品”导航及 GA4 点击位置均使用同一顺序。
-
-2026-09-30 的可见顺序为：1 Token BI → 2 吃点啥 → 3 Skills Manager → 4 SideNote 边角记 → 5 个人博客 → 6 有限周刊。以后只需在飞书修改“显示排序”，再运行同步并推送，无需维护本地 record ID 顺序。
-
-同步是手动快照更新，不是浏览器实时读取飞书。访客不需要飞书登录，GitHub Actions 不需要飞书凭据。现有作品的扩展介绍由人工整理，新记录先展示原始介绍；修改产品定位时请同步复核 `data/editorial.json`。
-
-## 发布更新
-
-仓库使用 GitHub Actions 发布到 GitHub Pages。推送到 `main` 后，工作流先运行回归测试，再构建、检查并发布 `dist`；也可以在 Actions 中手动运行发布工作流。所有站内链接和资源使用相对路径，支持仓库子路径。
-
-```sh
-npm run build
-npm test
-git add data public src scripts tests package.json README.md .github .gitignore
-git commit -m "Update portfolio"
-git push
-```
-
-工作流配置依据 [GitHub Pages 官方文档](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages)。未设置自定义域名。
+> **提示（GitHub 公开仓库 60 天规则）**：若仓库连续 60 天无任何提交活动，GitHub 会自动停用定时工作流。建议设置双月外部提醒；如被停用，可在仓库 Actions → `Sync and publish portfolio` 页面点击 **Enable workflow** 重新启用。
 
 ## GA4 访问统计
 
-`data/analytics.json` 保存公开的 GA4 衡量 ID 和正式网站地址。修改配置后重新构建、推送即可更新所有页面；也可以在构建时用 `GA4_MEASUREMENT_ID` 覆盖。ID 留空时不会加载 Google 跟踪代码。不要在仓库中保存 Google 账号凭据或 API 密钥。
-
-`src/analytics.js` 在构建时复制到 `dist/analytics.js`。只有正式网站的 origin 和 `/portfolio/` 路径下启用统计，本地预览自动排除。异步加载 Google tag，并使用默认 `page_view`，避免重复发送。主页的 `/portfolio/`、`index.html`、`portfolio.html` 合并为同一统计地址；详情页的 `index.html` 也归一为目录地址。保留 UTM 渠道参数，剔除其他查询参数和锚点。广告个性化与 Google signals 在代码中关闭。
+`data/analytics.json` 保存公开的 GA4 衡量 ID 和正式网站地址，也可以在构建时用 `GA4_MEASUREMENT_ID` 覆盖。`src/analytics.js` 仅在正式域名及 `/portfolio/` 路径下启用，本地预览自动静默。
 
 | 事件 | 触发时机 | 主要参数 |
 | --- | --- | --- |
@@ -82,25 +111,6 @@ git push
 | `project_open` | 点击作品卡片或下一个作品 | `project_id`、`project_name`、`position`、`placement` |
 | `project_outbound` | 点击详情页访问作品按钮 | `project_id`、`project_name`、`placement`、`link_url` |
 | `profile_click` | 点击顶部或底部个人入口 | `profile`（blog / github）、`placement` |
-| `video_start` / `video_progress` / `video_complete` | 原生 MP4 首次播放、进度到达 25% / 50% / 75%、播放结束 | `project_id`、`video_title`、`video_percent` |
 
-一次页面访问内，视频开始、各个进度和完成事件各发送一次。进度代表播放位置到达相应节点，不代表连续观看时长。外链保留原有新标签打开方式；Google tag 加载成功后，站内点击最多等待 200 毫秒用于发送事件；尚未加载或加载失败时立即使用浏览器原生跳转，此时无法保证点击事件送达。增强型衡量的 `click` 是通用外链事件；分析作品转化时只使用 `project_outbound`，不要把两个事件相加。
-
-GA4 后台可将 `project_id`、`project_name`、`placement`、`profile`、`page_type` 注册为事件级自定义维度，并将 `project_outbound` 设为关键事件。使用“网页和屏幕”比较作品访问量，使用探索报告结合项目维度查看访问与点击。
-
-- 调试：在正式网站 URL 后加 `?ga_debug=1`。同一标签页后续页面启用 DebugView，并在浏览器控制台输出事件；加 `?ga_debug=0` 关闭。
-- 排除自己的访问：在正式网站 URL 后加 `?analytics=off`。此浏览器会记住关闭状态；加 `?analytics=on` 恢复。浏览器禁止本地存储时，开关仅对当前带参数页面生效。
-- 渠道示例：`https://gbs00.github.io/portfolio/?utm_source=blog&utm_medium=referral&utm_campaign=portfolio`。渠道参数使用分类名称，不放个人信息。
-
-配置依据：[Google tag 事件](https://developers.google.com/analytics/devguides/collection/ga4/events)、[网页浏览量](https://developers.google.com/analytics/devguides/collection/ga4/views)、[GA4 配置字段](https://developers.google.com/analytics/devguides/collection/ga4/reference/config)。
-
-## 验收清单
-
-- 首页直接展示作品；旧作品集地址仍可访问。
-- 无简历、自我介绍、个人名片；个人入口仅保留博客和 GitHub 仓库。
-- 卡片、编号、详情页“下一个作品”顺序与飞书“显示排序”数值升序一致。
-- 汇总页 6 张卡片与“显示＝是”的 6 条记录一一对应。
-- 每张卡片可进入独立详情页，支持返回和浏览下一个作品。
-- 详情页包含真实预览图、原始介绍与外部访问链接。
-- 吃点啥详情页可播放飞书附件中的演示视频。
-- 桌面、手机宽度下内容可读，导航可用。
+- 调试：在正式网址后加 `?ga_debug=1`（`?ga_debug=0` 关闭）。
+- 排除自己访问：在正式网址后加 `?analytics=off`（`?analytics=on` 恢复）。

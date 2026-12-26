@@ -17,25 +17,11 @@ function storage(initial = {}, unavailable = false) {
   };
 }
 
-function video() {
-  const listeners = new Map();
-  return {
-    duration: 100,
-    currentTime: 0,
-    seeking: false,
-    currentSrc: siteUrl + 'assets/demo.mp4?private=value#frame',
-    getAttribute: () => '演示视频',
-    addEventListener(name, handler) { listeners.set(name, handler); },
-    emit(name) { listeners.get(name)?.(); },
-  };
-}
-
 function load({
   href = siteUrl,
   referrer = '',
   local = storage(),
   session = storage(),
-  videos = [],
   body = { pageType: 'portfolio' },
 } = {}) {
   const listeners = new Map();
@@ -65,7 +51,6 @@ function load({
       createElement: () => ({}),
       head: { appendChild: tag => tags.push(tag) },
       addEventListener(name, handler) { listeners.set(name, handler); },
-      querySelectorAll: () => videos,
     },
   });
   return {
@@ -203,37 +188,5 @@ test('modified clicks, new tabs and downloads retain native behavior', () => {
     app.tags[0].onload();
     app.click(event);
     assert.equal(app.events.length, 0);
-  }
-});
-
-test('video milestones emit once per page across repeated updates and replays', () => {
-  const media = video();
-  const app = load({ videos: [media], body: { pageType: 'project', projectId: 'demo', projectName: 'Demo' } });
-  media.currentTime = 25;
-  media.emit('timeupdate');
-  assert.equal(app.events.length, 0);
-  media.currentTime = 0;
-  media.emit('play');
-  media.emit('play');
-  media.seeking = true;
-  media.currentTime = 80;
-  media.emit('timeupdate');
-  assert.equal(app.events.length, 1);
-  media.seeking = false;
-  for (const time of [25, 25, 50, 75, 100]) {
-    media.currentTime = time;
-    media.emit('timeupdate');
-  }
-  media.emit('ended');
-  media.emit('play');
-  media.emit('timeupdate');
-  media.emit('ended');
-  assert.deepEqual(app.events.map(command => [command[1], command[2].video_percent]), [
-    ['video_start', 0], ['video_progress', 25], ['video_progress', 50], ['video_progress', 75], ['video_complete', 100],
-  ]);
-  for (const [, , payload] of app.events) {
-    assert.equal(payload.project_id, 'demo');
-    assert.equal(payload.video_title, '演示视频');
-    assert.equal(payload.video_url, siteUrl + 'assets/demo.mp4');
   }
 });

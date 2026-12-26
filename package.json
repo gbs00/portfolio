@@ -1,15 +1,15 @@
 {
   "name": "tim-portfolio",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "engines": {"node": ">=22"},
   "scripts": {
     "build": "node scripts/build.mjs",
     "dev": "python3 -m http.server 4173 --bind 127.0.0.1 --directory dist",
-    "sync": "node scripts/sync-feishu.mjs",
+    "sync": "node scripts/sync-notion.mjs",
     "check": "python3 scripts/check.py",
-    "test": "node --test",
-    "optimize-images": "node scripts/optimize-images.mjs"
+    "scan": "python3 scripts/check.py --scan-only --scan-path data",
+    "test": "node --test"
   }
 }

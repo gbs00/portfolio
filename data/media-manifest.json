@@ -1,0 +1,71 @@
+{
+  "version": 2,
+  "files": {
+    "blog.png": {
+      "sanitized": true,
+      "sourceSha256": "fd84504b2419743a719480a82fbb858b5ad4c7c7b1e6933b56903aa89028c601",
+      "sha256": "fd84504b2419743a719480a82fbb858b5ad4c7c7b1e6933b56903aa89028c601",
+      "width": 128,
+      "height": 128,
+      "thumbnail": null,
+      "thumbnailSha256": null,
+      "thumbnailWidth": null,
+      "thumbnailHeight": null
+    },
+    "sidenote.png": {
+      "sanitized": true,
+      "sourceSha256": "544a05f7586f768d8e946a04c7fa9c64ee352c47c7db105497ecc6068209e658",
+      "sha256": "544a05f7586f768d8e946a04c7fa9c64ee352c47c7db105497ecc6068209e658",
+      "width": 1280,
+      "height": 800,
+      "thumbnail": null,
+      "thumbnailSha256": null,
+      "thumbnailWidth": null,
+      "thumbnailHeight": null
+    },
+    "skills-manager.png": {
+      "sanitized": true,
+      "sourceSha256": "43b8d3e278c19c3d0b4cbe875e9ad97bd8cdcbddb0299da06fade497d55162a6",
+      "sha256": "43b8d3e278c19c3d0b4cbe875e9ad97bd8cdcbddb0299da06fade497d55162a6",
+      "width": 1493,
+      "height": 1054,
+      "thumbnail": "skills-manager_preview.jpg",
+      "thumbnailSha256": "e71a3dd9fd6adc9271b961c5adc9b14225ee32405ae977bbae11ea80e1b60630",
+      "thumbnailWidth": 1280,
+      "thumbnailHeight": 904
+    },
+    "token-bi.png": {
+      "sanitized": true,
+      "sourceSha256": "ab255a6872cb13ba5d284acf32466ae625c0731eff64e8d684569dd901e13a52",
+      "sha256": "ab255a6872cb13ba5d284acf32466ae625c0731eff64e8d684569dd901e13a52",
+      "width": 918,
+      "height": 419,
+      "thumbnail": null,
+      "thumbnailSha256": null,
+      "thumbnailWidth": null,
+      "thumbnailHeight": null
+    },
+    "weekly.jpg": {
+      "sanitized": true,
+      "sourceSha256": "0212a97cbd3e6420e5a85d585a2897d075629962445a82ef06122cc7c112f522",
+      "sha256": "0212a97cbd3e6420e5a85d585a2897d075629962445a82ef06122cc7c112f522",
+      "width": 2560,
+      "height": 1440,
+      "thumbnail": "weekly_preview.jpg",
+      "thumbnailSha256": "f9d2d5d3201df837e5c896756e62e47a724e9ae59140fd7c129408f9e47c9597",
+      "thumbnailWidth": 1280,
+      "thumbnailHeight": 720
+    },
+    "what-to-eat.png": {
+      "sanitized": true,
+      "sourceSha256": "66e593c4ea8f6f4a8e145b52ba88d881b13ca5b412985300d8ec47f500830932",
+      "sha256": "66e593c4ea8f6f4a8e145b52ba88d881b13ca5b412985300d8ec47f500830932",
+      "width": 1928,
+      "height": 1534,
+      "thumbnail": "what-to-eat_preview.jpg",
+      "thumbnailSha256": "4585f162b86453ff594f0c3ee68034e7dac3fdcbe243fa046f4b415f22b950d7",
+      "thumbnailWidth": 1280,
+      "thumbnailHeight": 1018
+    }
+  }
+}

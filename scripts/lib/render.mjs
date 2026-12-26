@@ -86,11 +86,104 @@ function portfolioPage(projects, config) {
   return shell('Tim · 作品集', `浏览 Tim 的作品：${projects.map(project => project.title).join('、')}。`, body, config);
 }
 
-function projectDetails(project, editorial) {
+function renderRichText(spans) {
+  return spans.map(span => {
+    let html = escapeHtml(span.text).replace(/\r?\n/g, '<br>');
+    if (span.code) html = `<code>${html}</code>`;
+    if (span.strikethrough) html = `<s>${html}</s>`;
+    if (span.italic) html = `<em>${html}</em>`;
+    if (span.bold) html = `<strong>${html}</strong>`;
+    if (span.href) {
+      const attrs = span.href.startsWith('mailto:') ? '' : ' target="_blank" rel="noopener noreferrer"';
+      html = `<a href="${escapeHtml(span.href)}"${attrs}>${html}</a>`;
+    }
+    return html;
+  }).join('');
+}
+
+function renderList(block) {
+  const tag = block.type === 'numbered_list' ? 'ol' : 'ul';
+  const items = block.items.map(item => {
+    const nested = item.children?.length ? item.children.map(renderBodyBlock).join('') : '';
+    return `<li>${renderRichText(item.richText)}${nested}</li>`;
+  }).join('');
+  return `<${tag}>${items}</${tag}>`;
+}
+
+function renderTable(block) {
+  const rows = block.rows;
+  if (!rows.length) return '';
+  const renderRow = (cells, isHeaderRow) => {
+    const rendered = cells.map((cell, columnIndex) => {
+      const isHeaderCell = isHeaderRow || (block.hasRowHeader && columnIndex === 0);
+      const tag = isHeaderCell ? 'th' : 'td';
+      const scope = isHeaderRow ? ' scope="col"' : (block.hasRowHeader && columnIndex === 0 ? ' scope="row"' : '');
+      return `<${tag}${scope}>${renderRichText(cell)}</${tag}>`;
+    }).join('');
+    return `<tr>${rendered}</tr>`;
+  };
+  const head = block.hasColumnHeader ? `<thead>${renderRow(rows[0], true)}</thead>` : '';
+  const bodyRows = block.hasColumnHeader ? rows.slice(1) : rows;
+  const tbody = bodyRows.length ? `<tbody>${bodyRows.map(row => renderRow(row, false)).join('')}</tbody>` : '';
+  return `<div class="body-table-wrap"><table>${head}${tbody}</table></div>`;
+}
+
+function renderBodyBlock(block) {
+  switch (block.type) {
+    case 'heading_2':
+      return `<h2>${renderRichText(block.richText)}</h2>`;
+    case 'heading_3':
+      return `<h3>${renderRichText(block.richText)}</h3>`;
+    case 'paragraph':
+      return `<p>${renderRichText(block.richText)}</p>`;
+    case 'bulleted_list':
+    case 'numbered_list':
+      return renderList(block);
+    case 'quote': {
+      const lead = block.richText.length ? `<p>${renderRichText(block.richText)}</p>` : '';
+      const children = block.children?.length ? block.children.map(renderBodyBlock).join('') : '';
+      return `<blockquote>${lead}${children}</blockquote>`;
+    }
+    case 'callout': {
+      const icon = block.icon ? `<span class="callout-icon" aria-hidden="true">${escapeHtml(block.icon)}</span>` : '';
+      const lead = block.richText.length ? `<p>${renderRichText(block.richText)}</p>` : '';
+      const children = block.children?.length ? block.children.map(renderBodyBlock).join('') : '';
+      return `<aside class="body-callout">${icon}<div class="callout-content">${lead}${children}</div></aside>`;
+    }
+    case 'code': {
+      const lang = block.language ? ` class="language-${escapeHtml(block.language)}"` : '';
+      const caption = block.caption?.length ? `<figcaption>${renderRichText(block.caption)}</figcaption>` : '';
+      return `<figure class="body-code"><pre><code${lang}>${escapeHtml(block.text)}</code></pre>${caption}</figure>`;
+    }
+    case 'table':
+      return renderTable(block);
+    case 'divider':
+      return '<hr>';
+    case 'image': {
+      const display = block.thumbnail || block.file;
+      const width = block.thumbnail ? block.thumbnailWidth : block.width;
+      const height = block.thumbnail ? block.thumbnailHeight : block.height;
+      const caption = block.caption?.length
+        ? `<figcaption>${renderRichText(block.caption)}<span>点击图片查看原图 ↗</span></figcaption>`
+        : `<figcaption>${escapeHtml(block.alt)}<span>点击图片查看原图 ↗</span></figcaption>`;
+      return `<figure class="body-figure"><a class="body-image-link" href="../../assets/${block.file}" target="_blank" rel="noopener noreferrer" aria-label="打开${escapeHtml(block.alt)}原图"><img src="../../assets/${display}" alt="${escapeHtml(block.alt)}" width="${width}" height="${height}" loading="lazy" decoding="async"></a>${caption}</figure>`;
+    }
+    default:
+      return '';
+  }
+}
+
+function projectDetails(project, editorial = {}) {
+  // Never mix legacy editorial.json fields into Notion-managed records that carry structured body.
+  const legacy = Array.isArray(project.body) ? {} : (editorial?.[project.slug] || {});
   const details = {
-    kicker: 'PROJECT NOTES', headline: project.title, format: '个人作品',
-    destination: new URL(project.url).hostname, action: '访问作品', overview: project.summary, features: [],
-    ...editorial[project.slug],
+    kicker: project.kicker || legacy.kicker || 'PROJECT NOTES',
+    headline: project.headline || legacy.headline || project.title,
+    format: project.format || legacy.format || '个人作品',
+    destination: project.destination || legacy.destination || new URL(project.url).hostname,
+    action: project.action || legacy.action || '访问作品',
+    overview: legacy.overview ?? project.summary,
+    features: legacy.features ?? [],
   };
   for (const field of ['kicker', 'headline', 'format', 'destination', 'action', 'overview']) {
     if (typeof details[field] !== 'string') throw new Error(`${project.title}: invalid editorial ${field}.`);
@@ -105,6 +198,29 @@ function visitButton(project, details, placement) {
   return `<a class="button"${tracking('project_outbound', placement, project)} href="${escapeHtml(project.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(details.action)} ${arrow}</a>`;
 }
 
+function renderDetailContent(project, details) {
+  if (Array.isArray(project.body)) {
+    if (project.body.length > 0) {
+      return `<article class="detail-body">${project.body.map(renderBodyBlock).join('')}</article>`;
+    }
+    if (project.summary) {
+      return `<article class="detail-body"><p class="story-lead">${escapeHtml(project.summary)}</p></article>`;
+    }
+    return '';
+  }
+
+  // Legacy editorial fallback (before data/editorial.json is retired).
+  const quote = project.sourceSummary
+    ? `<blockquote>${escapeHtml(project.sourceSummary).replace(/\n/g, '<br>')}</blockquote>`
+    : '';
+  const story = `<section class="detail-story"><div><div class="eyebrow">Overview</div><h2>关于这件作品</h2></div><div><p class="story-lead">${escapeHtml(details.overview)}</p>${quote}</div></section>`;
+  const features = details.features.length ? `<section class="detail-features">
+    <div class="section-heading"><div><div class="eyebrow">A closer look</div><h2>体验要点</h2></div></div>
+    <div class="feature-grid">${details.features.map(([heading, text], index) => `<article class="feature"><span class="feature-no">${String(index + 1).padStart(2, '0')}</span><h3>${escapeHtml(heading)}</h3><p>${escapeHtml(text)}</p></article>`).join('')}</div>
+  </section>` : '';
+  return `${story}${features}`;
+}
+
 function projectPage(project, next, nextPosition, editorial, config) {
   const details = projectDetails(project, editorial);
   const title = escapeHtml(project.title);
@@ -112,26 +228,18 @@ function projectPage(project, next, nextPosition, editorial, config) {
     <a class="detail-image-link detail-image-${project.slug}" href="../../assets/${project.image}" target="_blank" rel="noopener noreferrer" aria-label="打开${title}预览原图">${image(project, '../../', true)}</a>
     <figcaption>${escapeHtml(project.imageAlt || project.title + '预览')}<span>点击图片查看原图 ↗</span></figcaption>
   </figure>` : '';
-  const features = details.features.length ? `<section class="detail-features">
-    <div class="section-heading"><div><div class="eyebrow">A closer look</div><h2>体验要点</h2></div></div>
-    <div class="feature-grid">${details.features.map(([heading, text], index) => `<article class="feature"><span class="feature-no">${String(index + 1).padStart(2, '0')}</span><h3>${escapeHtml(heading)}</h3><p>${escapeHtml(text)}</p></article>`).join('')}</div>
-  </section>` : '';
-  const video = project.video ? `<section class="video-section">
-    <div class="section-heading"><div><div class="eyebrow">In motion</div><h2>看看它如何使用</h2></div></div>
-    <video data-analytics-video controls playsinline preload="none"${project.image ? ` poster="../../assets/${project.thumbnail || project.image}"` : ''} aria-label="${title}产品演示视频"><source src="../../assets/${project.video}" type="video/mp4">你的浏览器不支持视频播放，请<a href="../../assets/${project.video}">下载演示视频</a>。</video>
-  </section>` : '';
+  const content = renderDetailContent(project, details);
   const body = `<nav class="breadcrumb" aria-label="面包屑"><a href="../../portfolio.html">← 全部作品</a><span>/</span><span>${title}</span></nav>
   <section class="detail-hero"><div><div class="eyebrow">${escapeHtml(details.kicker)}</div><h1>${title}</h1><p class="detail-headline">${escapeHtml(details.headline)}</p>${tags(project)}</div>${visitButton(project, details, 'hero')}</section>
   <div class="detail-meta"><div><span>作品形式</span><strong>${escapeHtml(details.format)}</strong></div><div><span>关注领域</span><strong>${escapeHtml(project.tags.join(' / '))}</strong></div><div><span>访问入口</span><strong>${escapeHtml(details.destination)}</strong></div></div>
   ${figure}
-  <section class="detail-story"><div><div class="eyebrow">Overview</div><h2>关于这件作品</h2></div><div><p class="story-lead">${escapeHtml(details.overview)}</p><blockquote>${escapeHtml(project.sourceSummary).replace(/\n/g, '<br>')}</blockquote></div></section>
-  ${features}${video}
+  ${content}
   <section class="visit-section"><div><span class="eyebrow">Explore the project</span><h2>到作品里看看。</h2></div>${visitButton(project, details, 'bottom')}</section>
   <nav class="project-pagination" aria-label="作品导航"><a class="text-link" href="../../portfolio.html">← 返回作品集</a><a class="next-project"${tracking('project_open', 'next_project', next, nextPosition)} href="../${next.slug}/index.html"><small>下一个作品</small><span>${escapeHtml(next.title)} →</span></a></nav>`;
   return shell(`${project.title} · Tim 的作品集`, project.summary, body, config, project);
 }
 
-export function renderSite(projects, editorial, config) {
+export function renderSite(projects, editorial = {}, config) {
   const homepage = portfolioPage(projects, config);
   const pages = new Map([['index.html', homepage], ['portfolio.html', homepage]]);
   projects.forEach((project, index) => {

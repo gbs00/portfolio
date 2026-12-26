@@ -4,27 +4,72 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
+import {execFileSync} from 'node:child_process';
 import {buildSite, projectRoot} from '../scripts/build.mjs';
-import {syncFeishu} from '../scripts/sync-feishu.mjs';
 import {replacePaths} from '../scripts/lib/files.mjs';
 
 const writeJson = (filename, value) => fs.writeFileSync(filename, JSON.stringify(value, null, 2) + '\n');
-const readJson = filename => JSON.parse(fs.readFileSync(filename, 'utf8'));
-const sourceImage = path.join(projectRoot, 'public/assets/token-bi.png');
 
-function fixture(t) {
+function createFixturePngs(dir) {
+  execFileSync('python3', ['-c', `
+from pathlib import Path
+from PIL import Image
+root = Path(${JSON.stringify(dir)})
+Image.new('RGB', (918, 419), (30, 60, 80)).save(root / 'sample.png', format='PNG')
+Image.new('RGB', (1280, 800), (80, 120, 100)).save(root / 'sample_body_12345678.png', format='PNG')
+`]);
+}
+
+function fixture(t, {withEditorial = false} = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'portfolio-pipeline-'));
   t.after(() => fs.rmSync(root, {recursive: true, force: true}));
   for (const directory of ['data', 'src', 'public/assets']) fs.mkdirSync(path.join(root, directory), {recursive: true});
-  for (const filename of ['styles.css', 'analytics.js']) fs.copyFileSync(path.join(projectRoot, 'src', filename), path.join(root, 'src', filename));
-  fs.copyFileSync(sourceImage, path.join(root, 'public/assets/sample.png'));
+  for (const filename of ['styles.css', 'analytics.js']) {
+    fs.copyFileSync(path.join(projectRoot, 'src', filename), path.join(root, 'src', filename));
+  }
+  createFixturePngs(path.join(root, 'public/assets'));
   const project = {
-    id: 'recSample', slug: 'sample', title: '示例作品', visible: true, displayOrder: 1,
-    summary: '简介', sourceSummary: '原始简介', url: 'https://example.com/project', tags: ['工具'],
-    image: 'sample.png', imageAlt: '示例预览', width: 918, height: 419, video: null,
+    id: '11111111-1111-1111-1111-111111111111',
+    slug: 'sample',
+    title: '示例作品',
+    visible: true,
+    displayOrder: 1,
+    summary: '简介',
+    url: 'https://example.com/project',
+    tags: ['工具'],
+    format: '网页应用',
+    kicker: 'DEMO',
+    headline: '副标题',
+    destination: 'Example',
+    action: '访问示例',
+    image: 'sample.png',
+    imageAlt: '示例预览',
+    width: 918,
+    height: 419,
+    body: [
+      {type: 'heading_2', richText: [{text: '关于作品'}]},
+      {type: 'paragraph', richText: [{text: '正文内容 ', bold: true}, {text: '外链', href: 'https://example.com/docs'}]},
+      {type: 'bulleted_list', items: [
+        {
+          richText: [{text: '要点一'}],
+          children: [
+            {type: 'numbered_list', items: [{richText: [{text: '子项'}]}]},
+            {type: 'image', file: 'sample_body_12345678.png', width: 1280, height: 800, alt: '正文截图', caption: [{text: '正文截图说明'}]},
+          ],
+        },
+      ]},
+      {type: 'callout', icon: '📌', richText: [{text: '提示信息'}]},
+      {type: 'code', language: 'js', text: 'const x = 1 < 2;', caption: [{text: '代码片段'}]},
+      {type: 'table', hasColumnHeader: true, hasRowHeader: true, rows: [[[{text: '维度'}], [{text: '说明'}]], [[{text: '形态'}], [{text: '静态站'}]]]},
+      {type: 'divider'},
+    ],
   };
   writeJson(path.join(root, 'data/projects.json'), [project]);
-  writeJson(path.join(root, 'data/editorial.json'), {});
+  if (withEditorial) {
+    writeJson(path.join(root, 'data/editorial.json'), {
+      sample: {action: '旧版不应混入按钮', headline: '旧版不应混入副标题'},
+    });
+  }
   writeJson(path.join(root, 'data/analytics.json'), {measurementId: 'G-TEST123', siteUrl: 'https://example.com/portfolio/'});
   return {root, project, dist: path.join(root, 'dist')};
 }
@@ -42,191 +87,118 @@ function fileHashes(directory) {
   return files;
 }
 
-test('builds a complete site from a clean output directory and reproduces its bytes', t => {
-  const {root, dist} = fixture(t);
+test('builds a complete site without editorial.json, copies nested body images, ignores editorial for Notion records, and reproduces bytes', t => {
+  const {root, dist} = fixture(t, {withEditorial: true});
   assert.equal(fs.existsSync(dist), false);
   const result = buildSite({root});
   assert.equal(result.projects, 1);
   assert.equal(result.pages, 3);
-  for (const filename of ['index.html', 'portfolio.html', 'projects/sample/index.html', 'styles.css', 'analytics.js', 'assets/sample.png', '.nojekyll']) {
+  for (const filename of [
+    'index.html', 'portfolio.html', 'projects/sample/index.html',
+    'styles.css', 'analytics.js', 'assets/sample.png', 'assets/sample_body_12345678.png', '.nojekyll',
+  ]) {
     assert.equal(fs.existsSync(path.join(dist, filename)), true, filename);
   }
+  const detailHtml = fs.readFileSync(path.join(dist, 'projects/sample/index.html'), 'utf8');
+  assert.match(detailHtml, /<article class="detail-body">/);
+  assert.match(detailHtml, /class="body-callout"/);
+  assert.match(detailHtml, /class="body-table-wrap"/);
+  assert.match(detailHtml, /class="body-image-link" href="\.\.\/\.\.\/assets\/sample_body_12345678\.png"/);
+  assert.doesNotMatch(detailHtml, /旧版不应混入/);
+  assert.doesNotMatch(detailHtml, /<video\b/);
+
   const first = fileHashes(dist);
   buildSite({root});
   assert.deepEqual(fileHashes(dist), first);
 });
 
-test('invalid editorial or a missing source asset leaves the last successful site intact', t => {
+test('refuses to build an empty portfolio and preserves prior dist', t => {
   const {root, dist} = fixture(t);
   buildSite({root});
   const original = fileHashes(dist);
-  writeJson(path.join(root, 'data/editorial.json'), {sample: {features: ['invalid pair']}});
-  assert.throws(() => buildSite({root}), /editorial features/);
+  writeJson(path.join(root, 'data/projects.json'), []);
+  assert.throws(() => buildSite({root}), /empty portfolio/);
   assert.deepEqual(fileHashes(dist), original);
+});
 
-  writeJson(path.join(root, 'data/editorial.json'), {});
-  fs.unlinkSync(path.join(root, 'public/assets/sample.png'));
+test('empty body falls back cleanly to summary and missing body image leaves last dist intact', t => {
+  const {root, project, dist} = fixture(t);
+  project.body = [];
+  project.summary = '仅展示摘要回退';
+  writeJson(path.join(root, 'data/projects.json'), [project]);
+  buildSite({root});
+  const html = fs.readFileSync(path.join(dist, 'projects/sample/index.html'), 'utf8');
+  assert.match(html, /仅展示摘要回退/);
+  const original = fileHashes(dist);
+
+  project.body = [{type: 'image', file: 'missing_body.png', width: 400, height: 300, alt: '缺失'}];
+  writeJson(path.join(root, 'data/projects.json'), [project]);
   assert.throws(() => buildSite({root}), /ENOENT/);
   assert.deepEqual(fileHashes(dist), original);
 });
 
-test('video-only projects use their own accessible title and omit the poster', t => {
-  const {root, project, dist} = fixture(t);
-  project.image = null;
-  project.video = 'demo.mp4';
-  project.title = '另一个视频作品';
-  // The build validates file references, not media playback or codecs.
-  fs.writeFileSync(path.join(root, 'public/assets/demo.mp4'), 'video fixture');
-  writeJson(path.join(root, 'data/projects.json'), [project]);
-  buildSite({root});
-  const html = fs.readFileSync(path.join(dist, 'projects/sample/index.html'), 'utf8');
-  const video = html.match(/<video\b[^>]*>/)?.[0];
-  assert.ok(video);
-  assert.match(video, /aria-label="另一个视频作品产品演示视频"/);
-  assert.doesNotMatch(video, /\bposter=/);
-  assert.doesNotMatch(html, /assets\/null/);
-});
-
-test('escapes source text and link attributes while preserving the content', t => {
+test('escapes XSS payloads in metadata, richText, and code blocks', t => {
   const {root, project, dist} = fixture(t);
   project.title = 'A & B <精选> "作品"';
   project.summary = '<script>alert("hello")</script>';
-  project.sourceSummary = '第一行 & 内容\n第二行 <文本>';
   project.tags = ['<工具>'];
   project.url = 'https://example.com/?a=1&b="quoted"';
+  project.body = [
+    {type: 'paragraph', richText: [{text: '<img src=x onerror=1>', bold: true}]},
+    {type: 'code', language: 'html', text: '<script>evil()</script>'},
+  ];
   writeJson(path.join(root, 'data/projects.json'), [project]);
   buildSite({root});
   const html = fs.readFileSync(path.join(dist, 'projects/sample/index.html'), 'utf8');
   assert.match(html, /A &amp; B &lt;精选&gt; &quot;作品&quot;/);
-  assert.match(html, /&lt;script&gt;alert\(&quot;hello&quot;\)&lt;\/script&gt;/);
-  assert.match(html, /第一行 &amp; 内容<br>第二行 &lt;文本&gt;/);
-  assert.match(html, /href="https:\/\/example\.com\/\?a=1&amp;b=&quot;quoted&quot;"/);
+  assert.match(html, /&lt;img src=x onerror=1&gt;/);
+  assert.match(html, /&lt;script&gt;evil\(\)&lt;\/script&gt;/);
   assert.doesNotMatch(html, /<script>alert/);
+  assert.doesNotMatch(html, /<script>evil/);
 });
 
-const sourceConfig = {baseToken: 'test-base', tableId: 'test-table', viewId: 'test-view'};
-const sourceFields = ['名称', '显示', '显示排序', '简述', '链接', '标签', '附件'];
-const remoteRecord = changes => ({
-  id: 'recSample', 名称: '示例作品', 显示: ['是'], 显示排序: ['1'], 简述: '原始简介',
-  链接: 'https://example.com/project', 标签: ['工具'],
-  附件: [{name: 'cover.png', file_token: 'image-version-1'}],
-  ...changes,
-});
-
-function remote(root, {pages = [{records: [remoteRecord()], rev: 7}], failToken} = {}) {
-  let pageIndex = 0;
-  let downloads = 0;
-  return {
-    get downloads() { return downloads; },
-    run(args) {
-      if (args[1] === '+record-list') {
-        const page = pages[pageIndex++];
-        assert.ok(page, 'unexpected additional record page');
-        return {
-          fields: sourceFields,
-          data: page.records.map(record => sourceFields.map(field => record[field])),
-          record_id_list: page.records.map(record => record.id),
-          has_more: pageIndex < pages.length,
-          rev: page.rev,
-        };
-      }
-      if (args[1] === '+record-download-attachment') {
-        downloads += 1;
-        const token = args[args.indexOf('--file-token') + 1];
-        if (token === failToken) throw new Error('Simulated download failure');
-        const output = path.resolve(root, args[args.indexOf('--output') + 1]);
-        assert.ok(output.startsWith(root + path.sep), 'download must remain in the fixture');
-        fs.copyFileSync(sourceImage, output);
-        return {};
-      }
-      throw new Error(`Unexpected mock command: ${args[1]}`);
-    },
-  };
-}
-
-function publishedState(root) {
-  const cache = path.join(root, '.local/media-cache.json');
-  return {
-    projects: fs.readFileSync(path.join(root, 'data/projects.json'), 'utf8'),
-    assets: fileHashes(path.join(root, 'public/assets')),
-    dist: fileHashes(path.join(root, 'dist')),
-    cache: fs.existsSync(cache) ? fs.readFileSync(cache, 'utf8') : null,
-  };
-}
-
-test('metadata-only sync reuses intact attachments and refetches a modified cached file', t => {
-  const {root} = fixture(t);
-  const first = remote(root);
-  const initial = syncFeishu({root, config: sourceConfig, run: first.run});
-  assert.equal(initial.downloaded, 1);
-  assert.equal(first.downloads, 1);
-  const originalAssets = fileHashes(path.join(root, 'public/assets'));
-
-  const second = remote(root, {pages: [{records: [remoteRecord({名称: '更新后的作品', 显示排序: ['2']})], rev: 8}]});
-  const updated = syncFeishu({root, config: sourceConfig, run: second.run});
-  assert.equal(updated.downloaded, 0);
-  assert.equal(updated.reused, 1);
-  assert.equal(second.downloads, 0);
-  const snapshot = readJson(path.join(root, 'data/projects.json'));
-  assert.equal(snapshot[0].title, '更新后的作品');
-  assert.equal(snapshot[0].displayOrder, 2);
-  assert.equal(snapshot[0].slug, 'sample');
-  assert.deepEqual(fileHashes(path.join(root, 'public/assets')), originalAssets);
-
-  fs.appendFileSync(path.join(root, 'public/assets/sample.png'), 'unexpected local modification');
-  const third = remote(root);
-  const repaired = syncFeishu({root, config: sourceConfig, run: third.run});
-  assert.equal(repaired.downloaded, 1);
-  assert.equal(third.downloads, 1);
-  assert.deepEqual(fileHashes(path.join(root, 'public/assets')), originalAssets);
-});
-
-test('bad ordering or a changed pagination revision aborts before changing published data', t => {
-  const {root} = fixture(t);
-  const first = remote(root);
-  syncFeishu({root, config: sourceConfig, run: first.run});
-  const original = publishedState(root);
-  const invalid = remote(root, {pages: [{records: [remoteRecord({显示排序: ['invalid']})], rev: 8}]});
-  assert.throws(() => syncFeishu({root, config: sourceConfig, run: invalid.run}), /displayOrder/);
-  assert.equal(invalid.downloads, 0);
-  assert.deepEqual(publishedState(root), original);
-
-  const changed = remote(root, {pages: [
-    {records: [remoteRecord()], rev: 8},
-    {records: [remoteRecord({id: 'recAnother', 显示排序: ['2']})], rev: 9},
-  ]});
-  assert.throws(() => syncFeishu({root, config: sourceConfig, run: changed.run}), /pagination/);
-  assert.equal(changed.downloads, 0);
-  assert.deepEqual(publishedState(root), original);
-});
-
-test('a later attachment download failure preserves projects, assets, site and cache', t => {
-  const {root} = fixture(t);
+test('check.py rejects disallowed URL schemes, homepage videos, and private/signed URL leaks', t => {
+  const {root, dist} = fixture(t);
   buildSite({root});
-  const original = publishedState(root);
-  const failed = remote(root, {failToken: 'video-fails', pages: [{rev: 8, records: [remoteRecord({
-    名称: '不应发布的更新', 附件: [
-      {name: 'cover.png', file_token: 'new-image'},
-      {name: 'demo.mp4', file_token: 'video-fails'},
-    ],
-  })]}]});
-  assert.throws(() => syncFeishu({root, config: sourceConfig, run: failed.run}), /download failure/);
-  assert.equal(failed.downloads, 2);
-  assert.deepEqual(publishedState(root), original);
-});
+  const detailPath = path.join(dist, 'projects/sample/index.html');
+  const originalHtml = fs.readFileSync(detailPath, 'utf8');
 
-test('a build failure after downloading does not publish new data or replace cached media', t => {
-  const {root} = fixture(t);
-  const first = remote(root);
-  syncFeishu({root, config: sourceConfig, run: first.run});
-  const original = publishedState(root);
-  writeJson(path.join(root, 'data/editorial.json'), {sample: {features: null}});
-  const failed = remote(root, {pages: [{rev: 8, records: [remoteRecord({
-    名称: '不应发布的更新', 附件: [{name: 'cover.png', file_token: 'new-image'}],
-  })]}]});
-  assert.throws(() => syncFeishu({root, config: sourceConfig, run: failed.run}), /editorial features/);
-  assert.equal(failed.downloads, 1);
-  assert.deepEqual(publishedState(root), original);
+  // Inject javascript: href into built HTML and verify check.py catches it.
+  fs.writeFileSync(detailPath, originalHtml.replace('https://example.com/docs', 'javascript:alert(1)'));
+  assert.throws(() => execFileSync('python3', [
+    path.join(projectRoot, 'scripts/check.py'),
+    '--site-dir', dist,
+    '--projects-file', path.join(root, 'data/projects.json'),
+    '--analytics-file', path.join(root, 'data/analytics.json'),
+  ], {stdio: 'pipe'}));
+  fs.writeFileSync(detailPath, originalHtml);
+
+  // Inject <video> into homepage and verify check.py rejects it.
+  const indexPath = path.join(dist, 'index.html');
+  const portfolioPath = path.join(dist, 'portfolio.html');
+  const originalHome = fs.readFileSync(indexPath, 'utf8');
+  const withVideo = originalHome.replace('</main>', '<video></video></main>');
+  fs.writeFileSync(indexPath, withVideo);
+  fs.writeFileSync(portfolioPath, withVideo);
+  assert.throws(() => execFileSync('python3', [
+    path.join(projectRoot, 'scripts/check.py'),
+    '--site-dir', dist,
+    '--projects-file', path.join(root, 'data/projects.json'),
+    '--analytics-file', path.join(root, 'data/analytics.json'),
+  ], {stdio: 'pipe'}));
+  fs.writeFileSync(indexPath, originalHome);
+  fs.writeFileSync(portfolioPath, originalHome);
+
+  // Inject Notion token & S3 signed URL markers into data/ and verify --scan-only catches them.
+  for (const leaked of ['ntn_1234567890secret', 'https://prod-files-secure.s3.us-west-2.amazonaws.com/a?X-Amz-Signature=abc']) {
+    const leakFile = path.join(root, 'data/leak.json');
+    writeJson(leakFile, {note: leaked});
+    assert.throws(() => execFileSync('python3', [
+      path.join(projectRoot, 'scripts/check.py'),
+      '--scan-only', '--scan-path', path.join(root, 'data'),
+    ], {stdio: 'pipe'}));
+    fs.rmSync(leakFile);
+  }
 });
 
 test('publishing multiple paths rolls back earlier replacements if a later target fails', t => {

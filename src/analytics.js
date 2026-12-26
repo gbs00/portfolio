@@ -45,6 +45,8 @@
         if (url.pathname === site.pathname + 'portfolio.html') url.pathname = site.pathname;
         url.pathname = url.pathname.replace(/\/index\.html$/, '/');
       }
+      url.username = '';
+      url.password = '';
       url.search = campaign.toString();
       url.hash = '';
       return url.href;
@@ -132,38 +134,4 @@
   }
   document.addEventListener('click', onClick);
   document.addEventListener('auxclick', onClick);
-
-  document.querySelectorAll('video[data-analytics-video]').forEach(video => {
-    let started = false;
-    let completed = false;
-    const milestones = new Set();
-    const parameters = percent => ({
-      video_provider: 'html5',
-      video_title: video.getAttribute('aria-label') || document.title,
-      video_url: cleanUrl(video.currentSrc || video.querySelector('source')?.src),
-      video_duration: Math.round(video.duration || 0),
-      video_current_time: Math.round(video.currentTime || 0),
-      video_percent: percent,
-    });
-    video.addEventListener('play', () => {
-      if (started) return;
-      started = true;
-      track('video_start', parameters(0));
-    });
-    video.addEventListener('timeupdate', () => {
-      if (!started || video.seeking || !Number.isFinite(video.duration) || video.duration <= 0) return;
-      const percent = video.currentTime / video.duration * 100;
-      for (const milestone of [25, 50, 75]) {
-        if (percent >= milestone && !milestones.has(milestone)) {
-          milestones.add(milestone);
-          track('video_progress', parameters(milestone));
-        }
-      }
-    });
-    video.addEventListener('ended', () => {
-      if (completed) return;
-      completed = true;
-      track('video_complete', parameters(100));
-    });
-  });
 })();

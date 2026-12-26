@@ -1,73 +1,55 @@
-import fs from 'node:fs';
 import path from 'node:path';
 import {execFileSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
 
-const sips = '/usr/bin/sips';
-const canUseSips = process.platform === 'darwin' && fs.existsSync(sips);
-const minPreviewBytes = 150 * 1024;
-const maxPreviewDimension = 1280;
+export const MEDIA_PIPELINE_VERSION = 2;
+export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+export const MIN_PREVIEW_BYTES = 150 * 1024;
+export const MAX_PREVIEW_DIMENSION = 1280;
 
-function readDimensions(filename) {
-  const header = Buffer.alloc(24);
-  const descriptor = fs.openSync(filename, 'r');
-  let length;
+const imageTool = path.join(path.dirname(fileURLToPath(import.meta.url)), 'image_tool.py');
+
+function runImageTool(args) {
   try {
-    length = fs.readSync(descriptor, header, 0, header.length, 0);
-  } finally {
-    fs.closeSync(descriptor);
+    const output = execFileSync('python3', [imageTool, ...args], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    return JSON.parse(output);
+  } catch (error) {
+    const detail = error.stderr?.toString('utf8').trim() || error.message;
+    throw new Error(`Image processing failed: ${detail}`);
   }
-  let width, height;
-  const isGif = /^GIF8[79]a$/.test(header.toString('ascii', 0, 6));
-  if (length >= 24 && header.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))) {
-    width = header.readUInt32BE(16);
-    height = header.readUInt32BE(20);
-  } else if (length >= 10 && isGif) {
-    width = header.readUInt16LE(6);
-    height = header.readUInt16LE(8);
-  } else {
-    if (!canUseSips) throw new Error(`Cannot read dimensions for ${path.basename(filename)}: this image format requires macOS sips.`);
-    const output = execFileSync(sips, ['-g', 'pixelWidth', '-g', 'pixelHeight', filename], {encoding: 'utf8'});
-    width = Number(output.match(/pixelWidth:\s*(\d+)/)?.[1]);
-    height = Number(output.match(/pixelHeight:\s*(\d+)/)?.[1]);
-  }
-  if (!Number.isInteger(width) || width <= 0 || !Number.isInteger(height) || height <= 0) {
-    throw new Error(`Cannot read valid image dimensions for ${path.basename(filename)}.`);
-  }
-  return {width, height, isGif};
+}
+
+export function inspectImage(sourcePath, {maxBytes = MAX_IMAGE_BYTES} = {}) {
+  return runImageTool(['inspect', sourcePath, '--max-bytes', String(maxBytes)]);
+}
+
+export function processImage(sourcePath, outputPath, previewPath = null, {
+  minPreviewBytes = MIN_PREVIEW_BYTES,
+  maxDimension = MAX_PREVIEW_DIMENSION,
+  maxBytes = MAX_IMAGE_BYTES,
+} = {}) {
+  const args = [
+    'process',
+    sourcePath,
+    '--output', outputPath,
+    '--min-preview-bytes', String(minPreviewBytes),
+    '--max-dimension', String(maxDimension),
+    '--max-bytes', String(maxBytes),
+  ];
+  if (previewPath) args.push('--preview', previewPath);
+  return runImageTool(args);
 }
 
 export function prepareImage(sourcePath, previewPath) {
-  if (path.resolve(sourcePath) === path.resolve(previewPath)) throw new Error('Image preview must not overwrite the original.');
-  const {width, height, isGif} = readDimensions(sourcePath);
-  const dimensions = {width, height};
-  const sourceBytes = fs.statSync(sourcePath).size;
-  if (!canUseSips || isGif || sourceBytes <= minPreviewBytes) {
-    fs.rmSync(previewPath, {force: true});
-    return dimensions;
+  const result = processImage(sourcePath, sourcePath, previewPath);
+  const media = {width: result.width, height: result.height};
+  if (result.thumbnail) {
+    media.thumbnail = result.thumbnail;
+    media.thumbnailWidth = result.thumbnailWidth;
+    media.thumbnailHeight = result.thumbnailHeight;
   }
-
-  fs.mkdirSync(path.dirname(previewPath), {recursive: true});
-  const stage = fs.mkdtempSync(path.join(path.dirname(previewPath), '.preview-'));
-  const candidate = path.join(stage, 'preview.jpg');
-  try {
-    execFileSync(sips, [
-      '-s', 'format', 'jpeg', '-s', 'formatOptions', '85',
-      ...(Math.max(width, height) > maxPreviewDimension ? ['-Z', String(maxPreviewDimension)] : []),
-      sourcePath, '--out', candidate,
-    ], {stdio: 'pipe'});
-    if (fs.statSync(candidate).size >= sourceBytes) {
-      fs.rmSync(previewPath, {force: true});
-      return dimensions;
-    }
-    const preview = readDimensions(candidate);
-    fs.renameSync(candidate, previewPath);
-    return {
-      ...dimensions,
-      thumbnail: path.basename(previewPath),
-      thumbnailWidth: preview.width,
-      thumbnailHeight: preview.height,
-    };
-  } finally {
-    fs.rmSync(stage, {recursive: true, force: true});
-  }
+  return media;
 }
