@@ -14,11 +14,14 @@
     ],
     "image": "token-bi.png",
     "imageAlt": "Token BI预览",
-    "width": 918,
-    "height": 419,
+    "width": 3840,
+    "height": 2160,
+    "thumbnail": "token-bi_preview.jpg",
+    "thumbnailWidth": 1280,
+    "thumbnailHeight": 720,
     "format": "数据仪表盘",
     "kicker": "AI USAGE DASHBOARD",
-    "headline": "让额度一目了然，让旧设备重新有用。",
+    "headline": "让额度一目了然。",
     "destination": "GitHub Releases",
     "action": "查看发布版本",
     "body": [
@@ -34,7 +37,15 @@
         "type": "paragraph",
         "richText": [
           {
-            "text": "Token BI 把 Token 用量转化为直观的仪表盘。将闲置设备连接到 Wi-Fi，就可以把它变成一块随时可见的额度看板。"
+            "text": "Token BI 把 Token 用量转化为直观的仪表盘。"
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "richText": [
+          {
+            "text": "将闲置设备连接到 Wi-Fi，就可以把它变成一块随时可见的额度看板。"
           }
         ]
       },
@@ -100,11 +111,11 @@
     ],
     "image": "what-to-eat.png",
     "imageAlt": "吃点啥预览",
-    "width": 1928,
-    "height": 1534,
+    "width": 1920,
+    "height": 1080,
     "thumbnail": "what-to-eat_preview.jpg",
     "thumbnailWidth": 1280,
-    "thumbnailHeight": 1018,
+    "thumbnailHeight": 720,
     "format": "网页应用",
     "kicker": "A LITTLE HELP FOR LUNCH",
     "headline": "给每天的午餐，一点灵感。",
@@ -123,7 +134,15 @@
         "type": "paragraph",
         "richText": [
           {
-            "text": "“中午不知道该吃什么？”是一个每天都会出现的小问题。吃点啥从这个日常场景出发，帮助午餐选择多一点灵感。"
+            "text": "“中午不知道该吃什么？”是一个每天都会出现的小问题。"
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "richText": [
+          {
+            "text": "吃点啥从这个日常场景出发，帮助午餐选择多一点灵感。"
           }
         ]
       },
@@ -186,10 +205,10 @@
     "tags": [
       "知识管理"
     ],
-    "image": "weekly.jpg",
+    "image": "weekly.png",
     "imageAlt": "有限周刊预览",
-    "width": 1600,
-    "height": 900,
+    "width": 1672,
+    "height": 941,
     "thumbnail": "weekly_preview.jpg",
     "thumbnailWidth": 1280,
     "thumbnailHeight": 720,
@@ -211,7 +230,15 @@
         "type": "paragraph",
         "richText": [
           {
-            "text": "有限周刊以周记的方式咀嚼优质内容。在不断涌来的信息里，留一点时间消化、整理，再用自己的文字留下痕迹。"
+            "text": "有限周刊以周记的方式咀嚼优质内容。"
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "richText": [
+          {
+            "text": "在不断涌来的信息里，留一点时间消化、整理，再用自己的文字留下痕迹。"
           }
         ]
       },

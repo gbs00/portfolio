@@ -3,36 +3,36 @@
   "files": {
     "token-bi.png": {
       "sanitized": true,
-      "sourceSha256": "ab255a6872cb13ba5d284acf32466ae625c0731eff64e8d684569dd901e13a52",
-      "sha256": "ab255a6872cb13ba5d284acf32466ae625c0731eff64e8d684569dd901e13a52",
-      "width": 918,
-      "height": 419,
-      "thumbnail": null,
-      "thumbnailSha256": null,
-      "thumbnailWidth": null,
-      "thumbnailHeight": null
+      "sourceSha256": "7ba17983481a16132e573be3f8d56aeeefa4da83eca8964164b1d9b9fc8ce42f",
+      "sha256": "0692de64918cce7bd0fa4eb67d16d80ea253aa97f0a51f0928e34bc65549c5b6",
+      "width": 3840,
+      "height": 2160,
+      "thumbnail": "token-bi_preview.jpg",
+      "thumbnailSha256": "7be4902ff8c4e6b9bcf1f6b7dbfaacb55c1c06caa6a77c214fcbb1086c5bb02c",
+      "thumbnailWidth": 1280,
+      "thumbnailHeight": 720
     },
-    "weekly.jpg": {
+    "weekly.png": {
       "sanitized": true,
-      "sourceSha256": "c77ee05ebbfd5ed8bd39c2d3d41cfae368fbf9965d9eccdd61183912b4d39c43",
-      "sha256": "c77ee05ebbfd5ed8bd39c2d3d41cfae368fbf9965d9eccdd61183912b4d39c43",
-      "width": 1600,
-      "height": 900,
+      "sourceSha256": "01fe21b1a5d2324efce2fc714d65685946ec454d75d957d3325003c16fb79c6e",
+      "sha256": "abd8eb1007ea04932e0ed1f5482eeb5b6e05b182dc0163daaa555bb474ea722d",
+      "width": 1672,
+      "height": 941,
       "thumbnail": "weekly_preview.jpg",
-      "thumbnailSha256": "46f90b9dff8bc3b0a19fca9d3fc82722aa7bf9414299191e487031e7b3af4199",
+      "thumbnailSha256": "bd39cfa2fae80a2f232dac9701064a8b13d25f13e935fd08fcdd83aba84ad0bf",
       "thumbnailWidth": 1280,
       "thumbnailHeight": 720
     },
     "what-to-eat.png": {
       "sanitized": true,
-      "sourceSha256": "66e593c4ea8f6f4a8e145b52ba88d881b13ca5b412985300d8ec47f500830932",
-      "sha256": "66e593c4ea8f6f4a8e145b52ba88d881b13ca5b412985300d8ec47f500830932",
-      "width": 1928,
-      "height": 1534,
+      "sourceSha256": "228bdaedb4392693d56f83b28acd3df48c0ddc16d61c114f5d88d0b4404a1458",
+      "sha256": "3b3d0095f5ba46188fde2dcb99f46c7bc7d91aacecb2a68398591e90249219d6",
+      "width": 1920,
+      "height": 1080,
       "thumbnail": "what-to-eat_preview.jpg",
-      "thumbnailSha256": "4585f162b86453ff594f0c3ee68034e7dac3fdcbe243fa046f4b415f22b950d7",
+      "thumbnailSha256": "a8834ace30cdc3620baae4a2909281a28db6d111d1f2c8991c0031236375acf6",
       "thumbnailWidth": 1280,
-      "thumbnailHeight": 1018
+      "thumbnailHeight": 720
     }
   }
 }
